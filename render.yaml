@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: core-betz-telegram-bot
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn app:app
+    healthCheckPath: /health
+    envVars:
+      - key: BOT_TOKEN
+        sync: false
+      - key: JOIN_CHANNEL_URL
+        value: https://t.me/+8_Spi9qPZtZlNjU9
+      - key: VIP_GROUP_URL
+        value: https://t.me/+8_Spi9qPZtZlNjU9
+      - key: WEBHOOK_SECRET
+        generateValue: true
