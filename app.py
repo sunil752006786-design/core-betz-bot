@@ -8,12 +8,11 @@ app = Flask(__name__)
 
 BOT_TOKEN = os.environ.get("BOT_TOKEN", "").strip()
 JOIN_CHANNEL_URL = os.environ.get(
-    "JOIN_CHANNEL_URL", "https://t.me/+8_Spi9qPZtZlNjU9"
+    "JOIN_CHANNEL_URL", "https://t.me"
 ).strip()
 VIP_GROUP_URL = os.environ.get(
-    "VIP_GROUP_URL", "https://t.me/+8_Spi9qPZtZlNjU9"
+    "VIP_GROUP_URL", "https://t.me"
 ).strip()
-WEBHOOK_SECRET = os.environ.get("WEBHOOK_SECRET", "").strip()
 
 WELCOME_TEXT = """🔥 1Win Club – Smart & Fast Updates 🚀
 
@@ -37,7 +36,7 @@ Yahan aapko milenge:
 def telegram_api(method, payload):
     if not BOT_TOKEN:
         raise RuntimeError("BOT_TOKEN environment variable is not configured")
-    url = f"https://api.telegram.org/bot{BOT_TOKEN}/{method}"
+    url = f"https://telegram.org{BOT_TOKEN}/{method}"
     response = requests.post(url, json=payload, timeout=25)
     response.raise_for_status()
     result = response.json()
@@ -46,7 +45,6 @@ def telegram_api(method, payload):
     return result
 
 def public_base_url():
-    # Render sets RENDER_EXTERNAL_URL automatically for deployed web services.
     return os.environ.get("RENDER_EXTERNAL_URL", "").rstrip("/")
 
 def send_start_message(chat_id):
@@ -61,20 +59,23 @@ def send_start_message(chat_id):
     }
 
     if banner_url:
-        telegram_api("sendPhoto", {
-            "chat_id": chat_id,
-            "photo": banner_url,
-            "caption": WELCOME_TEXT,
-            "reply_markup": keyboard,
-        })
-    else:
-        # Useful when running locally before deployment.
-        telegram_api("sendMessage", {
-            "chat_id": chat_id,
-            "text": WELCOME_TEXT,
-            "reply_markup": keyboard,
-            "disable_web_page_preview": True,
-        })
+        try:
+            telegram_api("sendPhoto", {
+                "chat_id": chat_id,
+                "photo": banner_url,
+                "caption": WELCOME_TEXT,
+                "reply_markup": keyboard,
+            })
+            return
+        except Exception as e:
+            logging.error(f"Photo send failed: {e}")
+
+    telegram_api("sendMessage", {
+        "chat_id": chat_id,
+        "text": WELCOME_TEXT,
+        "reply_markup": keyboard,
+        "disable_web_page_preview": True,
+    })
 
 @app.get("/")
 def home():
@@ -90,11 +91,6 @@ def banner():
 
 @app.post("/webhook")
 def webhook():
-    if WEBHOOK_SECRET:
-        supplied = request.headers.get("X-Telegram-Bot-Api-Secret-Token", "")
-        if supplied != WEBHOOK_SECRET:
-            return jsonify({"ok": False, "error": "unauthorized"}), 403
-
     update = request.get_json(silent=True) or {}
     message = update.get("message") or update.get("edited_message") or {}
     text = (message.get("text") or "").strip()
@@ -103,9 +99,8 @@ def webhook():
     if chat_id and text.startswith("/start"):
         try:
             send_start_message(chat_id)
-        except Exception:
-            logging.exception("Could not send /start response")
-            # Telegram webhook is acknowledged; inspect Render logs for details.
+        except Exception as e:
+            logging.error(f"Could not send /start response: {e}")
 
     return jsonify({"ok": True}), 200
 
